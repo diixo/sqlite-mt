@@ -76,8 +76,11 @@ A database created by sqlite-mt is always read-write for sqlite-mt and a valid d
 ## 5. Index keys and order
 
 - An index entry is a record of the indexed columns followed by the rowid.
-- Order follows SQLite's comparison exactly: NULL < numbers (integers and reals compared by value) < text < BLOB; text by the column's collation; BLOBs with `memcmp` then length; descending columns reversed.
-- **Collations supported:** `BINARY` (`memcmp` of UTF-8 bytes), `NOCASE` (ASCII A–Z folded to a–z only, like SQLite), `RTRIM` (trailing spaces ignored). An index with any other collation makes the file read-only.
+- Order follows SQLite's comparison exactly: NULL < numbers (integers and reals compared by value) < text < BLOB; text by the column's collation; BLOBs with `memcmp` then length; descending columns reversed. A NaN is stored as NULL and ordered as NULL.
+- `DESC` counts only in schema format 4: in formats 1–3 SQLite ignores it and the index is ascending.
+- **Collations supported:** `BINARY` (`memcmp` of UTF-8 bytes), `NOCASE` (ASCII A–Z folded to a–z only, like SQLite; like `sqlite3StrNICmp` it stops at a NUL byte in the left value), `RTRIM` (trailing spaces ignored). An index with any other collation makes the file read-only. A column's collation is the `COLLATE` among its constraints, not one inside a `CHECK` or `DEFAULT` expression.
+- **Automatic indexes** (`sqlite_autoindex_<table>_<n>`, no SQL text) belong to the table's `UNIQUE` and `PRIMARY KEY` constraints, numbered from 1 in order of appearance (column constraints with their column); an `INTEGER PRIMARY KEY` rowid alias, or a constraint identical to an earlier one, has none. If the automatic indexes in the schema do not match the constraints this way, the table is not written.
+- **Uniqueness:** a `UNIQUE` index refuses a second row with an equal key (by its collations) with `CONSTRAINT`, checked before anything changes; keys with a NULL never conflict.
 
 ## 6. Schema table (`sqlite_schema`, root page 1)
 

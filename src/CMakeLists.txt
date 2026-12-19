@@ -14,6 +14,7 @@ add_library(sqlite_mt
   storage/pager.cpp
   storage/rowid.cpp
   storage/schema.cpp
+  format/compare.cpp
   format/database_header.cpp
   format/sqlite_codec.cpp
   scheduler/thread_pool.cpp

@@ -506,7 +506,9 @@ TEST(BtreeWriteTest, AllocationSkipsTheLockBytePage) {
   pager->discard();
 }
 
-// Tables with indexes (M3-8b), read-only files and unknown tables are not written.
+// Tables with indexes are written (M3-8b); a file with an index sqlite-mt
+// cannot maintain (here an expression index) is read-only, as are files in
+// other encodings; unknown tables are not written.
 TEST(BtreeWriteTest, WhatMayNotBeWrittenIsRefused) {
   TempDir dir;
   const std::string indexed = dir.file("indexed.db");
@@ -516,9 +518,18 @@ TEST(BtreeWriteTest, WhatMayNotBeWrittenIsRefused) {
   }
   {
     Writer w(indexed);
-    EXPECT_EQ(btree::table_is_writable(*w.pager, "t").code(), StatusCode::kUnsupported);
+    EXPECT_TRUE(btree::table_is_writable(*w.pager, "t").ok());
     EXPECT_TRUE(btree::table_is_writable(*w.pager, "u").ok());
     EXPECT_EQ(btree::table_is_writable(*w.pager, "nope").code(), StatusCode::kNotFound);
+  }
+  {
+    OracleDb db(indexed);
+    db.exec("CREATE INDEX t_e ON t(b || 'x');");
+  }
+  {
+    Writer w(indexed);
+    EXPECT_EQ(btree::table_is_writable(*w.pager, "t").code(), StatusCode::kUnsupported);
+    EXPECT_EQ(btree::table_is_writable(*w.pager, "u").code(), StatusCode::kUnsupported);
   }
   const std::string utf16 = dir.file("utf16.db");
   {
