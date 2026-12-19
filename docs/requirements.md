@@ -85,7 +85,7 @@ These come straight from the specification. Changing any of them needs an ADR an
 
 | ID | Requirement | Milestone |
 |---|---|---|
-| FR-API-01 | Stable C ABI with opaque handles: open/close, prepare, bind, step, column access, transactions, errors, interrupt, version. | M4 |
+| FR-API-01 | Stable C ABI with opaque handles: open/close (open flags, `:memory:`, URI filenames, close deferred while statements live), prepare (with the tail), bind, step, column access, transactions (`BEGIN IMMEDIATE`/`EXCLUSIVE` as exclusive transactions, autocommit and transaction state), changes and last insert rowid, read-only queries (`db_readonly`, `stmt_readonly`), busy timeout, limits, errors (with the matching SQLite result codes), interrupt, version. Equivalents of the SQLite C API families, as listed in ADR-0008. | M4 |
 | FR-API-02 | C++ RAII façade over the engine. | M4 |
 | FR-PY-01 | PEP 249 driver, `import sqlite_mt as sqlite3`, `threadsafety = 1`, qmark params, DB-API exceptions. | M5 |
 | FR-PY-02 | Native work runs with the GIL released; objects stay alive while native work is in flight. | M5 |

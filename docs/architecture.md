@@ -84,8 +84,12 @@ class TransactionManager {
 ```mermaid
 stateDiagram-v2
   [*] --> Active: begin (snapshot = visible_ts)
+  [*] --> WaitingForToken: BEGIN IMMEDIATE / EXCLUSIVE (ADR-0008)
+  WaitingForToken --> Active: token held, all accepted commits visible, then snapshot
+  WaitingForToken --> [*]: BUSY_TIMEOUT
   Active --> Active: read / scan / stage write
   Active --> Validating: commit
+  Validating --> Active: writes, another transaction holds the token, BUSY_TIMEOUT (stays active, ADR-0008)
   Active --> Aborted: rollback / interrupt / error / SNAPSHOT_TOO_OLD
   Validating --> Aborted: validation fails (CONFLICT or CONSTRAINT)
   Validating --> Accepted: valid, CTS assigned, versions installed
@@ -127,7 +131,7 @@ Each invariant names the test family that checks it ([`testing/strategy.md`](tes
 - Client threads execute their own transactions; the engine does not move user transactions to internal threads.
 - The internal worker pool (M2 skeleton, used from M3 for group commit and from M7 for parallel operators) has a fixed configurable size. Tasks never block waiting for subtasks queued on the same pool; a waiting parent runs the subtask it waits for itself if it has not started (help-while-waiting), and blocks only on a subtask already running elsewhere, so an exhausted pool cannot deadlock (spec §5.2). M2: `ThreadPool` in `src/scheduler/`, FIFO queue with an optional bound (`LIMIT_EXCEEDED` when full), exceptions rethrown to the waiter.
 - Interruption: each connection has an atomic cancel flag checked before every operation of a statement and between scan batches (M2; between rows and operators once there is an executor); `interrupt()` from another thread sets it. It is cleared when a statement starts, so it affects only statements running at that time, and an interrupted statement rolls back its transaction.
-- `timeout` (D23) bounds every wait the engine does on behalf of a statement: the process lock at open, latch acquisition, and the total of internal autocommit retries including the wait for `visible_ts` (ADR-0001). When it expires the statement fails with `BUSY_TIMEOUT`. Conflicts of explicit transactions are returned immediately and do not wait.
+- `timeout` (D23) bounds every wait the engine does on behalf of a statement: the process lock at open, latch acquisition, the total of internal autocommit retries including the wait for `visible_ts` (ADR-0001), and the waits for the exclusive-writer token: at `BEGIN IMMEDIATE`/`EXCLUSIVE` (with its wait for `visible_ts`) and at the commit of a transaction with writes while another transaction holds it (ADR-0008). When it expires the statement fails with `BUSY_TIMEOUT`. Conflicts of explicit transactions are returned immediately and do not wait.
 
 ## 7. Multi-process policy until M8
 
